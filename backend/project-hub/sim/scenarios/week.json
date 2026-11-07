@@ -1,0 +1,102 @@
+{
+    "name": "week",
+    "seed": 1,
+    "startDate": "2026-12-07",
+    "horizonDays": 7,
+    "tz": "Europe/Prague",
+    "team": [
+        { "persona": "manager", "level": "good" },
+        { "persona": "worker", "level": "newbie" },
+        { "persona": "worker", "level": "newbie" },
+        { "persona": "worker", "level": "good" },
+        { "persona": "worker", "level": "good" },
+        { "persona": "worker", "level": "experienced" }
+    ],
+    "orgs": 3,
+    "orgWeights": [0.5, 0.3, 0.2],
+    "staleTimeMs": 0,
+    "gcTimeMs": 300000,
+    "levels": {
+        "newbie": {
+            "rangePoint": "low", "actions": [2, 4], "dwellFactor": 1.4, "wrongTurn": 0.12, "linkStart": 0.05,
+            "hoversPerNav": 3, "breadth": 0.35, "sortUse": 0.2, "filterUse": 0.2, "pageUse": 0.3, "panelUse": 0.9
+        },
+        "good": {
+            "rangePoint": "mid", "actions": [3, 6], "dwellFactor": 1.0, "wrongTurn": 0.06, "linkStart": 0.15,
+            "hoversPerNav": 2, "breadth": 0.2, "sortUse": 0.35, "filterUse": 0.35, "pageUse": 0.45, "panelUse": 0.75
+        },
+        "experienced": {
+            "rangePoint": "high", "actions": [4, 8], "dwellFactor": 0.7, "wrongTurn": 0.03, "linkStart": 0.25,
+            "hoversPerNav": 1, "breadth": 0.15, "sortUse": 0.5, "filterUse": 0.5, "pageUse": 0.6, "panelUse": 0.6
+        }
+    },
+    "learning": { "afterSessions": 40, "over": 40, "flagFirst": 3 },
+    "dayTypes": {
+        "manager": {
+            "types": {
+                "monday": { "activity": 1.3, "favoured": ["S-M2", "S-M3"] },
+                "regular": { "activity": 1.0, "favoured": ["S-M1", "S-M2"] },
+                "meeting": { "activity": 0.7, "favoured": ["S-M1"] },
+                "friday": { "activity": 1.1, "favoured": ["S-M1", "S-M2"] }
+            },
+            "byWeekday": {
+                "mon": { "monday": 0.8, "meeting": 0.2 },
+                "tue": { "regular": 0.7, "meeting": 0.3 },
+                "wed": { "regular": 0.7, "meeting": 0.3 },
+                "thu": { "regular": 0.7, "meeting": 0.3 },
+                "fri": { "friday": 0.8, "meeting": 0.2 }
+            }
+        },
+        "worker": {
+            "types": {
+                "regular": { "activity": 1.0, "favoured": ["S-W1", "S-W2", "S-W3"] },
+                "meeting": { "activity": 0.7, "favoured": ["S-W2"] },
+                "light": { "activity": 1.0, "favoured": ["S-W1"], "singleShortSession": true },
+                "friday": { "activity": 0.8, "favoured": ["S-W1"] }
+            },
+            "byWeekday": {
+                "mon": { "regular": 0.7, "meeting": 0.2, "light": 0.1 },
+                "tue": { "regular": 0.7, "meeting": 0.2, "light": 0.1 },
+                "wed": { "regular": 0.7, "meeting": 0.2, "light": 0.1 },
+                "thu": { "regular": 0.7, "meeting": 0.2, "light": 0.1 },
+                "fri": { "friday": 0.8, "light": 0.2 }
+            }
+        }
+    },
+    "dailyVariation": [0.75, 1.25],
+    "activityWeights": {
+        "manager": { "S-M1": 3, "S-M2": 3, "S-M3": 1, "S-X1": 1 },
+        "worker": { "S-W1": 3, "S-W2": 2, "S-W3": 2, "S-X1": 1 },
+        "favouredBoost": 3
+    },
+    "limits": {
+        "workingMinutes": [480, 1080],
+        "clusterMinutes": [540, 690, 810, 1020],
+        "clusterJitterMinutes": 30,
+        "sessionMinutes": { "median": 3, "p90": 10, "max": 30 },
+        "appMinutesPerDay": { "manager": 60, "worker": 45 },
+        "breakMinutes": 10,
+        "sessionsPerDay": { "manager": [4, 8], "worker": [3, 6] },
+        "quickChecksPerDay": { "manager": [2, 4], "worker": [1, 3] },
+        "quickCheckSeconds": [15, 60],
+        "weekendShare": 0
+    },
+    "rare": {
+        "longSession": { "probability": 0.02, "maxMinutes": 60 },
+        "outsideHours": { "probability": 0.03 },
+        "busyDay": { "probability": 0.03, "factor": 1.5 },
+        "longWeekend": { "probability": 0 }
+    },
+    "irregularity": {
+        "skippedSession": 0.05,
+        "extraSession": 0.05,
+        "dayShiftMinutes": [30, 60],
+        "offScript": 0.12,
+        "dayTypeSwap": 0.05,
+        "absence": 0.025,
+        "habitShiftMinutes": 30
+    },
+    "coupling": { "link": 0.3, "look": 0.5 },
+    "openTabShare": 0.5,
+    "excludeVariants": []
+}
