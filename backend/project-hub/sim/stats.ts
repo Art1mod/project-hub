@@ -19,6 +19,8 @@ export interface StatRow {
     bytes: number | null;
     clientTs: Date;
     createdAt: Date | null;
+    origin?: string | null;
+    schemaVersion?: number | null;
 }
 
 export interface SessionStats {
@@ -145,5 +147,7 @@ export function toStatRows(rows: Prisma.NavEventCreateManyInput[]): StatRow[] {
         bytes: r.bytes ?? null,
         clientTs: asDate(r.clientTs)!,
         createdAt: asDate(r.createdAt),
+        origin: r.origin ?? null,
+        schemaVersion: r.schemaVersion ?? null,
     }));
 }

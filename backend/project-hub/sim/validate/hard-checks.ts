@@ -1,6 +1,7 @@
 import 'reflect-metadata'; // the DTO module's class-validator decorators need it, as Nest provides in the app
 import { TELEMETRY_ACTIONS, TELEMETRY_CACHE_STATES, TELEMETRY_ENTITY_TYPES, TELEMETRY_EVENT_TYPES } from '../../src/telemetry/dto/create-telemetry-batch.dto';
 import { MAX_AGE_MS } from '../../src/telemetry/nav-event-row';
+import { TELEMETRY_SCHEMA_VERSION } from '../../src/telemetry/telemetry-vocabulary';
 import { CAL } from '../calibration';
 import { groupBySession, StatRow } from '../stats';
 
@@ -49,7 +50,7 @@ const sorted = (rows: StatRow[]) =>
 export function hardChecks(rows: StatRow[]): HardCheck[] {
     const checks: Record<string, string[]> = {
         'rows-valid': [], 'hashes-deterministic': [], 'role-permissions': [], 'ready-follows-route': [],
-        'dwell-equals-gap': [], 'no-hover-to-current': [], 'hover-cooldown': [], 'page-change-on-project': [], 'session-start-first': [],
+        'dwell-equals-gap': [], 'no-hover-to-current': [], 'hover-cooldown': [], 'page-change-on-project': [], 'session-start-first': [], 'origin-synthetic': [],
     };
     const fail = (name: string, sessionId: string, i: number, msg: string) => checks[name].push(`${sessionId.slice(0, 8)} #${i}: ${msg}`);
 
@@ -64,6 +65,9 @@ export function hardChecks(rows: StatRow[]): HardCheck[] {
 
         list.forEach((r, i) => {
             for (const p of rowProblems(r)) fail('rows-valid', sessionId, i, p);
+            if (r.origin !== 'synthetic' || r.schemaVersion !== TELEMETRY_SCHEMA_VERSION) {
+                fail('origin-synthetic', sessionId, i, `origin ${r.origin}, schemaVersion ${r.schemaVersion}`);
+            }
             for (const h of [r.userHash, r.tenantHash, r.entityHash]) {
                 if (h !== null && h.length !== 32) fail('hashes-deterministic', sessionId, i, `hash of length ${h.length}`);
             }

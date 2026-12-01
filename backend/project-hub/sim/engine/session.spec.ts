@@ -198,7 +198,7 @@ describe('simulateSession', () => {
 
     it('produces only events the server would store', () => {
         const SALT = 's'.repeat(32);
-        const ctx = { sessionId: 's', variant: 'control', userHash: 'u', tenantHash: 't', role: 'MEMBER' as const };
+        const ctx = { sessionId: 's', variant: 'control', userHash: 'u', tenantHash: 't', role: 'MEMBER' as const, origin: 'synthetic' as const };
         for (const s of all) {
             for (const { event } of s.events) {
                 expect(buildNavEventRow(event, ctx, { now: ts(event.clientTs) + 5000, salt: SALT })).not.toBeNull();

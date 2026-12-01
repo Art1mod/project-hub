@@ -51,7 +51,7 @@ export function sessionsToRows(sessions: SimSession[], pop: Population, salt: st
         session.events.forEach(({ orgId, event }, i) => {
             const role = roleIn(user, orgId);
             if (!role) throw new Error(`session ${session.sessionId} event ${i}: user is not a member of org ${orgId}`);
-            const ctx: NavEventRowContext = { sessionId: session.sessionId, variant: 'control', userHash, tenantHash: hashId(salt, 'tenant', orgId), role };
+            const ctx: NavEventRowContext = { sessionId: session.sessionId, variant: 'control', userHash, tenantHash: hashId(salt, 'tenant', orgId), role, origin: 'synthetic' };
             const row = buildNavEventRow(event, ctx, { now: created[i], salt });
             if (!row) throw new Error(`session ${session.sessionId} event ${i} (${event.type}) would be dropped by the server`);
             rows.push({ id: r.uuid(), ...row, createdAt: new Date(created[i]) });
