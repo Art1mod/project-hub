@@ -39,7 +39,7 @@ export function flushTimes(events: SimEvent[], rng: Rng): number[] {
 }
 
 /** Turns simulated sessions into NavEvent rows through the server's own row builder. */
-export function sessionsToRows(sessions: SimSession[], pop: Population, salt: string, rng: Rng): Prisma.NavEventCreateManyInput[] {
+export function sessionsToRows(sessions: Pick<SimSession, 'sessionId' | 'userId' | 'events'>[], pop: Population, salt: string, rng: Rng): Prisma.NavEventCreateManyInput[] {
     const users = new Map(pop.users.map((u) => [u.id, u]));
     const rows: Prisma.NavEventCreateManyInput[] = [];
     for (const session of sessions) {
