@@ -126,12 +126,13 @@ export class WorldState {
         return Math.floor(rank / CAL.tasksPerPage) + 1;
     }
 
-    attention(orgId: string, projectId?: string): AttentionItem[] {
+    /** Open high and urgent tasks, most pressing first. `take` is larger for the "show all" modal. */
+    attention(orgId: string, projectId?: string, take: number = CAL.attentionTake): AttentionItem[] {
         return [...this.tasks.values()]
             .filter((t) => OPEN.has(t.status) && URGENT.has(t.priority))
             .filter((t) => (projectId ? t.projectId === projectId : this.projects.get(t.projectId)?.orgId === orgId))
             .sort(attentionOrder)
-            .slice(0, CAL.attentionTake)
+            .slice(0, take)
             .map((t) => ({ taskId: t.id, projectId: t.projectId, page: this.pageOf(t.id) }));
     }
 

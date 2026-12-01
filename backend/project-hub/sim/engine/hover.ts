@@ -10,6 +10,9 @@ export interface HoverTarget {
     to: string;
     toRoute: PageRoute;
     entity?: { entityType: 'project' | 'task'; entityId: string; page?: number };
+    trigger?: TelemetryEventDto['trigger'];
+    /** 1-based place in the list, on Needs attention rows only. */
+    position?: number;
 }
 
 export interface HoverView {
@@ -22,15 +25,21 @@ export interface HoverView {
 const NAV: PageRoute[] = ['/dashboard', '/projects', '/members', '/invitations', '/settings', '/profile'];
 
 export function navTarget(route: PageRoute): HoverTarget {
-    return { to: route, toRoute: route };
+    return { to: route, toRoute: route, trigger: 'sidebar' };
 }
 
 export function projectRowTarget(projectId: string): HoverTarget {
-    return { to: `/projects/${projectId}`, toRoute: '/projects/:id', entity: { entityType: 'project', entityId: projectId } };
+    return { to: `/projects/${projectId}`, toRoute: '/projects/:id', entity: { entityType: 'project', entityId: projectId }, trigger: 'project_row' };
 }
 
-export function attentionTarget(item: { taskId: string; projectId: string; page: number }): HoverTarget {
+export function attentionTarget(
+    item: { taskId: string; projectId: string; page: number },
+    trigger: 'attention_row' | 'attention_modal' = 'attention_row',
+    position?: number,
+): HoverTarget {
     return {
+        trigger,
+        position,
         to: `/projects/${item.projectId}?page=${item.page}&task=${item.taskId}`,
         toRoute: '/projects/:id',
         entity: { entityType: 'task', entityId: item.taskId, page: item.page },
@@ -40,19 +49,19 @@ export function attentionTarget(item: { taskId: string; projectId: string; page:
 /** Dashboard donut: the filtered project (no page), or the projects list when unfiltered. */
 export function donutTarget(filter: string | undefined): HoverTarget {
     return filter
-        ? { to: `/projects/${filter}`, toRoute: '/projects/:id', entity: { entityType: 'project', entityId: filter } }
-        : navTarget('/projects');
+        ? { to: `/projects/${filter}`, toRoute: '/projects/:id', entity: { entityType: 'project', entityId: filter }, trigger: 'dashboard_card' }
+        : { ...navTarget('/projects'), trigger: 'dashboard_card' };
 }
 
 /** Dashboard status cards (Dashboard.tsx statusDestination): the page where that status group starts. */
 function statusCardTargets(world: WorldState, filter: string | undefined): HoverTarget[] {
-    if (!filter) return [navTarget('/projects'), navTarget('/projects'), navTarget('/projects')];
+    if (!filter) return Array.from({ length: 3 }, () => donutTarget(undefined));
     const tasks = world.tasksOf(filter);
     const count = (s: string) => tasks.filter((t) => t.status === s).length;
     const lastPage = Math.max(1, Math.ceil(tasks.length / CAL.tasksPerPage));
     return [0, count('TODO'), count('TODO') + count('IN_PROGRESS')].map((before) => {
         const page = Math.min(Math.floor(before / CAL.tasksPerPage) + 1, lastPage);
-        return { to: `/projects/${filter}?page=${page}`, toRoute: '/projects/:id' as const, entity: { entityType: 'project' as const, entityId: filter, page } };
+        return { to: `/projects/${filter}?page=${page}`, toRoute: '/projects/:id' as const, entity: { entityType: 'project' as const, entityId: filter, page }, trigger: 'dashboard_card' as const };
     });
 }
 
@@ -67,7 +76,7 @@ export function hoverTargets(route: PageRoute, world: WorldState, view: HoverVie
                 ...nav,
                 donutTarget(view.dashboardFilter),
                 ...statusCardTargets(world, view.dashboardFilter),
-                ...world.attention(view.orgId, view.dashboardFilter).map(attentionTarget),
+                ...world.attention(view.orgId, view.dashboardFilter).map((a, i) => attentionTarget(a, 'attention_row', i + 1)),
             ];
         default:
             return nav;
@@ -94,6 +103,8 @@ export class HoverTracker {
             fromRoute: currentRoute ?? undefined,
             toRoute: target.toRoute,
             ...target.entity,
+            ...(target.trigger && { trigger: target.trigger }),
+            ...(target.position && { position: target.position }),
             clientTs: new Date(emitAt).toISOString(),
         } as TelemetryEventDto;
     }
