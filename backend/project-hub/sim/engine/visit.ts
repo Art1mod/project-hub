@@ -1,6 +1,6 @@
 import { TelemetryEventDto } from '../../src/telemetry/dto/create-telemetry-batch.dto';
 import { CAL } from '../calibration';
-import { canSeeRoute } from '../permissions';
+import { canSeeRoute, isManager } from '../permissions';
 import { roleIn } from '../population';
 import { stepsFor } from '../plan/activities';
 import { Activity, Visit } from '../plan/day-plan';
@@ -22,6 +22,8 @@ export interface VisitInput {
     visit: Visit;
     person: Person;
     orgIds: string[];
+    /** Who a task can be given to. */
+    assignees: string[];
     tab: TabState;
     world: WorldState;
     steps: SimStep[];
@@ -44,6 +46,10 @@ const HOVERS_P90_FACTOR = 2.5;
 /** Chance of reaching a filtered project through the dashboard chart instead of the projects list. */
 const VIA_CHART_P = 0.4;
 const RECENT_KEPT = 20;
+const NEXT_STATUS = { TODO: 'IN_PROGRESS', IN_PROGRESS: 'DONE', DONE: 'IN_PROGRESS' } as const;
+/** Priorities are mostly raised; an urgent task can only go down. */
+const NEXT_PRIORITY = { LOW: 'MEDIUM', MEDIUM: 'HIGH', HIGH: 'URGENT', URGENT: 'HIGH' } as const;
+const WRONG_TURN_ROUTES: PageRoute[] = ['/dashboard', '/projects', '/members', '/settings', '/profile'];
 
 /** The steps of a visit: go to each activity's organization, then do the activity. */
 export function composeSteps(activities: Activity[], rng: Rng, persona: TeamPersona, params: LevelParams, offScript: number): SimStep[] {
@@ -107,6 +113,7 @@ class VisitRunner {
 
     private action(action: TelemetryEventDto['action'], extra: Partial<TelemetryEventDto> = {}): void {
         this.emit({ type: 'action', action, ...extra });
+        this.tab.cache.invalidate(action!, this.ctx(), this.t);
     }
 
     // ---- time (every advance yields, so nothing is read at a time that has not come) ----
@@ -265,7 +272,7 @@ class VisitRunner {
     private visibleTasks(): StateTask[] {
         if (this.tab.route !== '/projects/:id' || !this.tab.projectId) return [];
         const from = (this.tab.page - 1) * CAL.tasksPerPage;
-        return this.world.tasksOf(this.tab.projectId).slice(from, from + CAL.tasksPerPage);
+        return this.world.tasksOf(this.tab.projectId, this.tab.sort).slice(from, from + CAL.tasksPerPage);
     }
 
     private pickFrom(...pools: (() => StateTask[])[]): StateTask | undefined {
@@ -338,13 +345,103 @@ class VisitRunner {
         this.tab.openTask = undefined;
     }
 
-    private *openTask(task: StateTask): Gen {
+    /** Brings the task's row into view, without opening the task. */
+    private *showTask(task: StateTask): Gen {
         yield* this.openProject(task.projectId);
-        const page = this.world.pageOf(task.id);
+        const page = this.world.pageOf(task.id, this.tab.sort);
         if (page !== this.tab.page) yield* this.goToPage(page);
+    }
+
+    private *openTask(task: StateTask): Gen {
+        yield* this.showTask(task);
         if (this.tab.openTask === task.id) return;
         yield* this.think(0.4);
         this.openPanel(task.id, 'table_row');
+    }
+
+    // ---- changes ----
+
+    private *editTask(s: Extract<SimStep, { do: 'edit_task' }>): Gen<boolean> {
+        const task = this.task(s.task) ?? this.task('any');
+        if (!task) return false;
+        // The table row has status and priority only; the assignee is changed in the side panel.
+        if (s.field === 'assignee' || s.via === 'panel') yield* this.openTask(task);
+        else yield* this.showTask(task);
+        yield* this.think(1);
+        if (!this.world.task(task.id)) return false;
+        const at = new Date(this.t);
+        if (s.field === 'assignee') {
+            const others = this.input.assignees.filter((id) => id !== task.assigneeId);
+            if (others.length === 0) return false;
+            this.world.assign(task.id, this.rng.pick(others), at);
+        } else {
+            const change = s.field === 'status' ? { status: NEXT_STATUS[task.status] } : { priority: NEXT_PRIORITY[task.priority] };
+            this.world.apply({ action: 'task_update', taskId: task.id, at, rng: this.rng, ...change });
+        }
+        this.action('task_update', { entityType: 'task', entityId: task.id, detail: { field: s.field } });
+        // A task that moved to another page takes its open panel with it.
+        if (this.world.pageOf(task.id, this.tab.sort) !== this.tab.page) this.tab.openTask = undefined;
+        return true;
+    }
+
+    private *createTask(): Gen<boolean> {
+        if (!(yield* this.onProjectPage())) return false;
+        yield* this.think(1.5);
+        const id = this.rng.uuid();
+        this.world.apply({ action: 'task_create', projectId: this.tab.projectId!, taskId: id, title: 'New task', at: new Date(this.t), rng: this.rng });
+        this.remember(this.tab.memory.recentTasks, id);
+        this.action('task_create', { entityType: 'task', entityId: id });
+        return true;
+    }
+
+    private *createProject(): Gen<boolean> {
+        if (!isManager(this.role)) return false;
+        yield* this.goNav('/projects');
+        yield* this.think(1.5);
+        const id = this.rng.uuid();
+        this.world.apply({ action: 'project_create', orgId: this.tab.orgId, projectId: id, name: 'New project', at: new Date(this.t), rng: this.rng });
+        this.remember(this.tab.memory.recentProjects, id);
+        this.action('project_create', { entityType: 'project', entityId: id });
+        return true;
+    }
+
+    private *attach(): Gen<boolean> {
+        const open = this.tab.openTask ? this.world.task(this.tab.openTask) : undefined;
+        const task = open ?? this.task('recent');
+        if (!task) return false;
+        if (!open) yield* this.openTask(task);
+        yield* this.think(1.2);
+        const latency = this.rng.int(CAL.uploadLatencyMs.min, CAL.uploadLatencyMs.max);
+        yield* this.wait(latency);
+        if (!this.world.task(task.id)) return false;
+        const bytes = this.rng.int(CAL.uploadBytes.min, CAL.uploadBytes.max);
+        this.world.apply({
+            action: 'attachment_upload', taskId: task.id, attachmentId: this.rng.uuid(), uploaderId: this.input.person.id,
+            bytes, at: new Date(this.t), rng: this.rng,
+        });
+        this.action('attachment_upload', { entityType: 'task', entityId: task.id, latencyMs: latency, bytes });
+        return true;
+    }
+
+    /** The invite form and the rename form, both for managers only. */
+    private *managerForm(route: '/invitations' | '/settings', action: 'invitation_create' | 'org_update'): Gen<boolean> {
+        if (!isManager(this.role)) return false;
+        yield* this.goNav(route);
+        yield* this.think(1.5);
+        this.action(action);
+        return true;
+    }
+
+    /** A wrong click, noticed after a moment and undone with the browser's back button. */
+    private *wrongTurn(): Gen<boolean> {
+        const { route, projectId, page, sort } = this.tab;
+        if (!route) return false;
+        yield* this.click(navTarget(this.rng.pick(WRONG_TURN_ROUTES.filter((r) => r !== route))));
+        yield* this.wait(this.rng.uniform(800, 3000));
+        if (projectId && !this.world.project(projectId)) return true;
+        yield* this.arrive(route, { trigger: 'browser_history', projectId, page });
+        this.tab.sort = sort;
+        return true;
     }
 
     // ---- steps ----
@@ -433,6 +530,20 @@ class VisitRunner {
                 if (!canSeeRoute(this.role, '/invitations')) return false;
                 yield* this.goNav('/invitations');
                 return true;
+            case 'edit_task':
+                return yield* this.editTask(s);
+            case 'create_task':
+                return yield* this.createTask();
+            case 'create_project':
+                return yield* this.createProject();
+            case 'attach':
+                return yield* this.attach();
+            case 'invite':
+                return yield* this.managerForm('/invitations', 'invitation_create');
+            case 'rename_org':
+                return yield* this.managerForm('/settings', 'org_update');
+            case 'wrong_turn':
+                return yield* this.wrongTurn();
             case 'switch_org':
                 yield* this.switchOrg(s.to);
                 return true;
@@ -443,8 +554,6 @@ class VisitRunner {
                     this.tab.ended = true;
                 }
                 return true;
-            default:
-                return false;
         }
     }
 

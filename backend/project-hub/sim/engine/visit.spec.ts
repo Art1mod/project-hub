@@ -21,6 +21,7 @@ const team = buildTeam(createRng(1), cfg, 'day-1');
 const rows = seedWorld(createRng(1), team, new Date('2026-11-01T00:00:00Z'));
 const orgIds = team.orgs.map((o) => o.id);
 const [manager, , , worker] = team.users;
+const assignees = team.users.filter((u) => u.persona === 'worker').map((u) => u.id);
 const START = new Date('2026-12-07T08:00:00Z');
 const SALT = 's'.repeat(32);
 const MIN = 60_000;
@@ -42,7 +43,7 @@ function run(person: Person, steps: SimStep[], opts: { tab?: TabState; memory?: 
     const tab = opts.tab ?? new TabState('11111111-1111-4111-8111-111111111111', orgIds[0], memory);
     const events: SimEvent[] = [];
     const gen = runVisit({
-        visit: visit(person, opts.visit), person, orgIds, tab, world, steps,
+        visit: visit(person, opts.visit), person, orgIds, assignees, tab, world, steps,
         params: cfg.levels[person.level], rng: createRng(opts.seed ?? 7), sink: { event: (_, e) => events.push(e) },
     });
     const yields: number[] = [];
@@ -271,6 +272,100 @@ describe('runVisit: paging', () => {
         const r = run(worker, [...open(small.id!), next]);
         expect(of(r, 'page_change')).toEqual([]);
         expect(r.result.skipped).toEqual(['page']);
+    });
+});
+
+describe('runVisit: editing', () => {
+    const open: SimStep[] = [{ do: 'projects' }, { do: 'open_project', project: 'focus' }];
+    const edit = (field: 'status' | 'priority' | 'assignee', via: 'panel' | 'row'): SimStep => ({ do: 'edit_task', task: 'any', field, via });
+    const long = { visit: { minutes: 8 } };
+    const firstProject = rows.projects[0].id!;
+
+    it('saves status and priority from the row without opening the task', () => {
+        const r = run(worker, [...open, edit('status', 'row'), edit('priority', 'row')], long);
+        expect(actions(r, 'task_update').map((e) => e.detail)).toEqual([{ field: 'status' }, { field: 'priority' }]);
+        for (const e of actions(r, 'task_update')) expect(e.entityType).toBe('task');
+        expect(of(r, 'entity_open').filter((e) => e.entityType === 'task')).toEqual([]);
+        expect(problems(worker, r.events)).toEqual([]);
+    });
+
+    it('changes the data it edits', () => {
+        const world = new WorldState(rows);
+        const task = world.tasksOf(firstProject).find((t) => t.status === 'TODO')!;
+        const before = { status: task.status, priority: task.priority };
+        run(worker, [
+            { do: 'edit_task', task: { taskId: task.id }, field: 'status', via: 'panel' },
+            { do: 'edit_task', task: { taskId: task.id }, field: 'priority', via: 'panel' },
+        ], { world, ...long });
+        expect(world.task(task.id)!.status).not.toBe(before.status);
+        expect(world.task(task.id)!.priority).not.toBe(before.priority);
+    });
+
+    it('reassigns in the panel to another worker, even when asked for the row', () => {
+        const world = new WorldState(rows);
+        const task = world.tasksOf(firstProject)[0];
+        const before = task.assigneeId;
+        const r = run(manager, [{ do: 'edit_task', task: { taskId: task.id }, field: 'assignee', via: 'row' }], { world, ...long });
+        expect(actions(r, 'task_update')[0].detail).toEqual({ field: 'assignee' });
+        expect(of(r, 'entity_open').some((e) => e.entityId === task.id)).toBe(true);
+        expect(assignees).toContain(world.task(task.id)!.assigneeId);
+        expect(world.task(task.id)!.assigneeId).not.toBe(before);
+    });
+
+    it('creates a task and a project, and opens the new project', () => {
+        const world = new WorldState(rows);
+        const before = world.projectsOf(orgIds[0]).length;
+        const r = run(manager, [{ do: 'projects' }, { do: 'create_project' }, { do: 'open_project', project: 'recent' }, { do: 'create_task' }], { world, ...long });
+        expect(world.projectsOf(orgIds[0])).toHaveLength(before + 1);
+        const [project] = actions(r, 'project_create');
+        const [task] = actions(r, 'task_create');
+        expect(project.entityType).toBe('project');
+        expect(task.entityType).toBe('task');
+        expect(world.task(task.entityId!)!.projectId).toBe(project.entityId);
+        expect(problems(manager, r.events)).toEqual([]);
+    });
+
+    it('attaches a file to the open task with its size and upload time', () => {
+        const r = run(worker, [{ do: 'open_attention_row', task: 'urgent' }, { do: 'attach' }], long);
+        const [upload] = actions(r, 'attachment_upload');
+        expect(upload).toMatchObject({ entityType: 'task' });
+        expect(upload.bytes).toBeGreaterThan(0);
+        expect(upload.latencyMs).toBeGreaterThan(0);
+        expect(r.world.hasAttachment(upload.entityId!)).toBe(true);
+    });
+
+    it('invites from the invitations page and renames from settings', () => {
+        const r = run(manager, [{ do: 'invite' }, { do: 'rename_org' }], long);
+        expect(actions(r, 'invitation_create')).toHaveLength(1);
+        expect(actions(r, 'org_update')).toHaveLength(1);
+        expect(of(r, 'route_change').map((e) => e.toRoute)).toEqual(['/dashboard', '/invitations', '/settings']);
+        expect(problems(manager, r.events)).toEqual([]);
+    });
+
+    it('never lets a worker create a project, invite or rename', () => {
+        const world = new WorldState(rows);
+        const before = world.projectsOf(orgIds[0]).length;
+        const r = run(worker, [{ do: 'create_project' }, { do: 'invite' }, { do: 'rename_org' }], { world, ...long });
+        expect(r.result.skipped).toEqual(['create_project', 'invite', 'rename_org']);
+        expect(ev(r).filter((e) => e.type === 'action')).toEqual([]);
+        expect(world.projectsOf(orgIds[0])).toHaveLength(before);
+    });
+
+    it('goes somewhere by mistake and comes back with the browser', () => {
+        const r = run(worker, [...open, { do: 'wrong_turn' }], long);
+        const changes = of(r, 'route_change');
+        const back = changes.at(-1)!;
+        expect(back).toMatchObject({ trigger: 'browser_history', toRoute: '/projects/:id' });
+        expect(back.fromRoute).toBe(changes.at(-2)!.toRoute);
+        expect(r.tab.projectId).toBeDefined();
+        expect(problems(worker, r.events)).toEqual([]);
+    });
+
+    it('ends the session only on logout', () => {
+        expect(of(run(worker, [{ do: 'leave', logout: false }]), 'session_end')).toEqual([]);
+        const r = run(worker, [{ do: 'leave', logout: true }]);
+        expect(of(r, 'session_end')).toHaveLength(1);
+        expect(r.tab.ended).toBe(true);
     });
 });
 

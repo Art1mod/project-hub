@@ -65,6 +65,20 @@ function tableOrder(a: StateTask, b: StateTask): number {
         || cmp(a.title, b.title) || cmp(a.id, b.id);
 }
 
+export interface TaskSort {
+    by: 'status' | 'priority';
+    order: 'asc' | 'desc';
+}
+
+/** The tasks service's orderBy: the chosen column in the chosen direction, then the other one, title, id. */
+function sortedOrder({ by, order }: TaskSort): (a: StateTask, b: StateTask) => number {
+    const direction = order === 'asc' ? 1 : -1;
+    const status = (a: StateTask, b: StateTask) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status);
+    const priority = (a: StateTask, b: StateTask) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority);
+    return (a, b) => (by === 'priority' ? direction * priority(a, b) || status(a, b) : direction * status(a, b) || -priority(a, b))
+        || cmp(a.title, b.title) || cmp(a.id, b.id);
+}
+
 /** Attention list ordering: priority desc, status asc, title, id. */
 function attentionOrder(a: StateTask, b: StateTask): number {
     return PRIORITY_ORDER.indexOf(b.priority) - PRIORITY_ORDER.indexOf(a.priority)
@@ -111,18 +125,18 @@ export class WorldState {
         return [...this.projects.values()].filter((p) => p.orgId === orgId).sort((a, b) => cmp(a.name, b.name) || cmp(a.id, b.id));
     }
 
-    tasksOf(projectId: string): StateTask[] {
-        return [...this.tasks.values()].filter((t) => t.projectId === projectId).sort(tableOrder);
+    tasksOf(projectId: string, sort?: TaskSort | null): StateTask[] {
+        return [...this.tasks.values()].filter((t) => t.projectId === projectId).sort(sort ? sortedOrder(sort) : tableOrder);
     }
 
     pageCount(projectId: string): number {
         return Math.max(1, Math.ceil(this.tasksOf(projectId).length / CAL.tasksPerPage));
     }
 
-    pageOf(taskId: string): number {
+    pageOf(taskId: string, sort?: TaskSort | null): number {
         const task = this.tasks.get(taskId);
         if (!task) return 1;
-        const rank = this.tasksOf(task.projectId).findIndex((t) => t.id === taskId);
+        const rank = this.tasksOf(task.projectId, sort).findIndex((t) => t.id === taskId);
         return Math.floor(rank / CAL.tasksPerPage) + 1;
     }
 
@@ -134,6 +148,14 @@ export class WorldState {
             .sort(attentionOrder)
             .slice(0, take)
             .map((t) => ({ taskId: t.id, projectId: t.projectId, page: this.pageOf(t.id) }));
+    }
+
+    assign(taskId: string, userId: string, at: Date): void {
+        const t = this.tasks.get(taskId);
+        if (!t) return;
+        t.assigneeId = userId;
+        t.updatedAt = at;
+        this.updatedTasks.add(t.id);
     }
 
     apply(a: WorldAction): void {

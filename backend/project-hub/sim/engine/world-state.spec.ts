@@ -75,3 +75,39 @@ describe('WorldState', () => {
         expect(c.attachments.created).toEqual([expect.objectContaining({ id: 'a-1', taskId: 'new-1', size: 1200 })]);
     });
 });
+
+describe('WorldState: sorting and assigning', () => {
+    const p = (x: { priority: string }) => priorities.indexOf(x.priority as never);
+    const s = (x: { status: string }) => statuses.indexOf(x.status as never);
+
+    it('sorts by priority like the tasks service: priority, then status asc, then title', () => {
+        const list = new WorldState(rows).tasksOf(P, { by: 'priority', order: 'desc' });
+        for (let i = 1; i < list.length; i++) {
+            const [a, b] = [list[i - 1], list[i]];
+            expect(p(a)).toBeGreaterThanOrEqual(p(b));
+            if (p(a) === p(b)) expect(s(a)).toBeLessThanOrEqual(s(b));
+            if (p(a) === p(b) && s(a) === s(b)) expect(a.title <= b.title).toBe(true);
+        }
+    });
+
+    it('sorts by status like the tasks service: status, then priority desc', () => {
+        const list = new WorldState(rows).tasksOf(P, { by: 'status', order: 'desc' });
+        for (let i = 1; i < list.length; i++) {
+            const [a, b] = [list[i - 1], list[i]];
+            expect(s(a)).toBeGreaterThanOrEqual(s(b));
+            if (s(a) === s(b)) expect(p(a)).toBeGreaterThanOrEqual(p(b));
+        }
+    });
+
+    it('finds the page of a task under a sort', () => {
+        const w = new WorldState(rows);
+        const sort = { by: 'priority', order: 'asc' } as const;
+        expect(w.pageOf(w.tasksOf(P, sort)[15].id, sort)).toBe(2);
+    });
+
+    it('assigns a task', () => {
+        const w = new WorldState(rows);
+        w.assign('t05', 'someone', at);
+        expect(w.task('t05')!.assigneeId).toBe('someone');
+    });
+});
