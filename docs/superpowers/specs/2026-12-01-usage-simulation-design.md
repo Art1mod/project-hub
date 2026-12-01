@@ -95,7 +95,7 @@ The start date is explicit **(call)**; the current default of "yesterday" would 
 
 - Dwell is relative to the current calibration and then scaled so the session fits its target length.
 - Newbie breadth is wider (more pages visited, less sort); experienced use of sort and pagination is higher.
-- Learning curve: after 20 sessions a newbie's values move to "good" over the next 10. The first 3 sessions are flagged in the trace.
+- Learning curve: after 40 sessions a newbie's values move to "good" over the next 40. Only longer sessions count, not quick checks. The first 3 sessions are flagged in the trace.
 - Coupling: 30% of notices lead to a deep-link start, 50% to going looking, 20% are left to chance.
 - Open tab: 50% of visits return to an open tab, for both quick checks and longer sessions **(call)**.
 - Variants are equally likely.
