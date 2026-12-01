@@ -11,9 +11,10 @@ const ctx: NavEventRowContext = {
     userHash: 'u'.repeat(32),
     tenantHash: 't'.repeat(32),
     role: 'MEMBER',
+    origin: 'real',
 };
 
-const ev = (e: Partial<TelemetryEventDto>): TelemetryEventDto =>
+const ev =(e: Partial<TelemetryEventDto>): TelemetryEventDto =>
     ({ clientTs: new Date(NOW - 1000).toISOString(), ...e }) as TelemetryEventDto;
 const build = (e: Partial<TelemetryEventDto>, now = NOW) => buildNavEventRow(ev(e), ctx, { now, salt: SALT });
 
@@ -67,5 +68,39 @@ describe('buildNavEventRow', () => {
             role: 'MEMBER', variant: 'control', type: 'session_start',
         });
         expect(row?.clientTs).toEqual(new Date(clientTs));
+    });
+});
+
+describe('buildNavEventRow: extension fields', () => {
+    it('stores trigger, position and detail', () => {
+        const row = build({
+            type: 'route_change',
+            toRoute: '/projects',
+            trigger: 'sidebar',
+            position: 2,
+            detail: { hiddenMs: 900 },
+        });
+        expect(row).toMatchObject({ trigger: 'sidebar', position: 2, detail: { hiddenMs: 900 } });
+    });
+
+    it('writes origin from the context and schema version 2', () => {
+        expect(build({ type: 'session_start' })).toMatchObject({ origin: 'real', schemaVersion: 2 });
+        const synthetic = buildNavEventRow(ev({ type: 'session_start' }), { ...ctx, origin: 'synthetic' }, { now: NOW, salt: SALT });
+        expect(synthetic).toMatchObject({ origin: 'synthetic', schemaVersion: 2 });
+    });
+
+    it('drops unknown detail keys', () => {
+        const row = build({ type: 'route_change', toRoute: '/projects', detail: { hiddenMs: 5, title: 'secret' } });
+        expect(row?.detail).toEqual({ hiddenMs: 5 });
+    });
+
+    it('returns null when a known detail value is invalid', () => {
+        expect(build({ type: 'route_change', toRoute: '/projects', detail: { hiddenMs: -1 } })).toBeNull();
+    });
+
+    it('keeps the new fields empty for an event from an old client', () => {
+        const row = build({ type: 'route_change', fromRoute: '/dashboard', toRoute: '/projects', dwellMs: 1000 });
+        expect(row).toMatchObject({ trigger: null, position: null });
+        expect(row?.detail).toBeUndefined();
     });
 });
