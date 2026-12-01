@@ -60,3 +60,27 @@ Options: `--days` (default 3), `--end` (last day, default yesterday), `--seed` (
 Stages `world` and `plan` run only the AI parts. Everything lands in `sim/runs/<run>/`: `config.json`,
 `world/`, `plans/`, `manifest.json` (what `--reset` deletes) and `report.md`. A rerun with the same
 seed reuses the saved worlds and plans, makes no API calls, and writes identical rows.
+
+## Scenario runs (one simulated day)
+
+A team of one manager and five workers, driven by `sim/scenarios/day.json`. No AI calls. Design:
+`docs/superpowers/specs/2026-12-01-usage-simulation-design.md`.
+
+```bash
+npm run sim -- run --scenario sim/scenarios/day.json
+npm run sim -- run --scenario sim/scenarios/day.json --date 2026-12-11 --day-type friday --seed 2
+```
+
+`--day-type` forces `monday`, `regular`, `meeting`, `light` or `friday` for everyone whose role has it.
+Each run is written to `sim/runs/<name>-<date>-<day type>-s<seed>/`:
+
+| File | Content |
+|---|---|
+| `timeline.md` | each person's day, readable |
+| `events.jsonl` | the events, as `NavEvent` rows with `origin = synthetic` |
+| `labels.jsonl` | scenario, variant, day type and level per visit |
+| `world.json` | the organizations, projects and tasks before the day started |
+| `config.json` | the settings used, with their hash |
+
+The same settings, run id and `TELEMETRY_SALT` give identical files. This command writes no database.
+

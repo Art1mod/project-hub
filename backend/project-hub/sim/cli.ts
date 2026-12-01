@@ -13,6 +13,7 @@ import { StubBatchClient } from './ai/stub';
 import { defaultConfig, GROUND_TRUTH_FILE, RunConfig, runPaths, SIM_ROOT } from './config';
 import { createSimPrisma } from './db';
 import { replayCacheStates } from './engine/cache-model';
+import { RUN_USAGE, runCommand } from './run-command';
 import { simulateSession, SimSession } from './engine/session';
 import { WorldState } from './engine/world-state';
 import { fetchGroundTruth, loadGroundTruth, METABASE_URL, REAL_SESSION_CARDS } from './ground-truth';
@@ -210,9 +211,13 @@ function salt(): string {
 }
 
 const USAGE = `usage: npm run sim -- <stage> [--days 3] [--end YYYY-MM-DD] [--seed 42] [--tz <IANA>] [--run <id>] [--reset] [--replan] [--ai anthropic|stub]
-stages: fetch-ground-truth | world | plan | all | validate`;
+stages: fetch-ground-truth | world | plan | all | validate
+${RUN_USAGE}`;
 
 export async function main(argv: string[]): Promise<number> {
+    // The scenario simulator has its own options; the stages below belong to the earlier AI-planned one.
+    if (argv[0] === 'run') return runCommand(argv.slice(1), { salt: salt() });
+
     const { values, positionals } = parseArgs({
         args: argv,
         allowPositionals: true,
