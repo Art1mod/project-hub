@@ -20,8 +20,9 @@ export function Invitations () {
     const createInvitationMutation = useMutation({
         mutationFn: (data: CreateInvitationProps) => 
             createInvitation({ orgId: activeOrgId!, data }),
-        onSuccess: async (created) => {
-            track({ type: 'action', action: 'invitation_create', entityId: created.id }); 
+        onSuccess: async () => {
+            // No entity: the server only knows projects and tasks, and drops an id without a type
+            track({ type: 'action', action: 'invitation_create' });
             setEmail("");
             setRole("MEMBER");
             await queryClient.invalidateQueries({ queryKey: ['invitations'] });
