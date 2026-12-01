@@ -77,8 +77,9 @@ export async function runCommand(argv: string[], deps: RunCommandDeps): Promise<
     }
 
     const runId = values.run ?? `${cfg.name}-${cfg.startDate}-${dayType ?? 'mixed'}-s${cfg.seed}`;
-    // The id names a folder and is part of the simulated logins.
-    if (!/^[A-Za-z0-9_-]+$/.test(runId)) throw new Error(`run id may hold only letters, digits, - and _, not ${runId}`);
+    // The id names a folder and is part of the simulated logins, which are lowercase. --reset finds a run's
+    // users with a LIKE on that suffix, so "_" (any character there) and capitals (lowercased) are not allowed.
+    if (!/^[a-z0-9-]+$/.test(runId)) throw new Error(`run id may hold only lowercase letters, digits and -, not ${runId}`);
     const dir = path.join(deps.runsRoot ?? path.join(SIM_ROOT, 'runs'), runId);
     const saved = path.join(dir, 'config.json');
     if (!values.reset && fs.existsSync(saved) && JSON.parse(fs.readFileSync(saved, 'utf8')).configHash !== configHash(cfg)) {

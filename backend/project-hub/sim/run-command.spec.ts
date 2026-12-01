@@ -76,4 +76,9 @@ describe('run command', () => {
     it('rejects a run id with characters that could not name a folder or a login', async () => {
         await expect(run('--run', '../x')).rejects.toThrow(/run id/);
     });
+
+    it.each(['day_1', 'Day-1'])('rejects run id %s, which --reset could confuse with another run\'s logins', async (id) => {
+        // The reset finds a run's users by an email suffix: "_" would match any character, and logins are lowercase.
+        await expect(run('--run', id)).rejects.toThrow(/run id/);
+    });
 });
