@@ -51,9 +51,12 @@ const NEXT_STATUS = { TODO: 'IN_PROGRESS', IN_PROGRESS: 'DONE', DONE: 'IN_PROGRE
 const NEXT_PRIORITY = { LOW: 'MEDIUM', MEDIUM: 'HIGH', HIGH: 'URGENT', URGENT: 'HIGH' } as const;
 const WRONG_TURN_ROUTES: PageRoute[] = ['/dashboard', '/projects', '/members', '/settings', '/profile'];
 
-/** The steps of a visit: go to each activity's organization, then do the activity. */
+/** The steps of a visit: go to the activity's organization, then do it. A quick check stays put. */
 export function composeSteps(activities: Activity[], rng: Rng, persona: TeamPersona, params: LevelParams, offScript: number): SimStep[] {
-    return activities.flatMap((a) => [{ do: 'switch_org', to: a.org } as SimStep, ...stepsFor(a, rng, persona, params, offScript)]);
+    return activities.flatMap((a) => {
+        const steps = stepsFor(a, rng, persona, params, offScript);
+        return a.scenario === 'S-Q1' ? steps : [{ do: 'switch_org', to: a.org } as SimStep, ...steps];
+    });
 }
 
 /** Steps that take time on the current page first, and are counted as taken or skipped. */

@@ -101,7 +101,7 @@ describe('runVisit: a fresh visit', () => {
 describe('runVisit: organizations', () => {
     it('switches when the activity is in another organization', () => {
         const r = run(worker, composeSteps(
-            [{ scenario: 'S-Q1', variant: 1, org: 2 }], createRng(3), 'worker', cfg.levels.good, cfg.irregularity.offScript,
+            [{ scenario: 'S-W3', variant: 1, org: 2 }], createRng(3), 'worker', cfg.levels.good, cfg.irregularity.offScript,
         ));
         const [switched] = actions(r, 'org_switch');
         expect(switched).toBeDefined();
@@ -370,9 +370,17 @@ describe('runVisit: editing', () => {
 });
 
 describe('composeSteps', () => {
-    it('switches to each activity organization before its steps', () => {
-        const activities: Activity[] = [{ scenario: 'S-Q1', variant: 1, org: 1 }, { scenario: 'S-Q1', variant: 1, org: 0 }];
-        const steps = composeSteps(activities, createRng(1), 'worker', cfg.levels.good, 0);
-        expect(steps).toEqual([{ do: 'switch_org', to: 1 }, { do: 'dashboard' }, { do: 'switch_org', to: 0 }, { do: 'dashboard' }]);
+    const plain = { ...cfg.levels.good, wrongTurn: 0, breadth: 0, sortUse: 0, filterUse: 0, pageUse: 0 };
+
+    it('goes to the activity organization before a session activity', () => {
+        const activities: Activity[] = [{ scenario: 'S-W3', variant: 1, org: 1 }];
+        const steps = composeSteps(activities, createRng(1), 'worker', plain, 0);
+        expect(steps[0]).toEqual({ do: 'switch_org', to: 1 });
+        expect(steps.filter((s) => s.do === 'switch_org')).toHaveLength(1);
+    });
+
+    it('leaves a quick check where the person already is', () => {
+        const activities: Activity[] = [{ scenario: 'S-Q1', variant: 1, org: 2 }];
+        expect(composeSteps(activities, createRng(1), 'worker', plain, 0)).toEqual([{ do: 'dashboard' }]);
     });
 });

@@ -10,7 +10,8 @@ export type Variant = 1 | 2 | 3;
 export interface Activity {
     scenario: ScenarioId;
     variant: Variant;
-    /** Index of the organization the activity happens in. */
+    /** Index of the organization the activity happens in; the same for all of a visit's activities.
+     * Ignored for quick checks, which happen wherever the person already is. */
     org: number;
 }
 
@@ -98,9 +99,10 @@ function activitiesFor(
     rng: Rng, cfg: ScenarioConfig, persona: TeamPersona, draft: Pick<Draft, 'kind' | 'minutes' | 'rare'>,
     favoured: ScenarioId[], params: LevelParams, done = new Set<ScenarioId>(),
 ): Activity[] {
+    const org = orgFor(rng, cfg); // one organization per visit
     const make = (scenario: ScenarioId): Activity[] => {
         const variant = variantFor(rng, scenario, cfg.excludeVariants);
-        return variant === null ? [] : [{ scenario, variant, org: orgFor(rng, cfg) }];
+        return variant === null ? [] : [{ scenario, variant, org }];
     };
     if (draft.kind === 'quick') return make('S-Q1');
 

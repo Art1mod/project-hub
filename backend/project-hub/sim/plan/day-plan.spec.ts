@@ -176,6 +176,16 @@ describe('planDay activities', () => {
         expect(days).toBeGreaterThan(300); // still happens, just not repeatedly
     });
 
+    it('keeps a session to one organization, and uses all of them across sessions', () => {
+        const used = new Set<number>();
+        for (const v of weekdayVisits) {
+            const orgs = new Set(v.activities.map((a) => a.org));
+            expect(orgs.size).toBe(1);
+            used.add(v.activities[0].org);
+        }
+        expect(used).toEqual(new Set([0, 1, 2]));
+    });
+
     it('opens the app fresh first, then about half of the time returns to the open tab', () => {
         for (const { visits } of SAMPLE) if (visits.length) expect(visits[0].openTab).toBe(false);
         const later = SAMPLE.flatMap((s) => s.visits.slice(1));
