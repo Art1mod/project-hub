@@ -82,5 +82,22 @@ Each run is written to `sim/runs/<name>-<date>-<day type>-s<seed>/`:
 | `world.json` | the organizations, projects and tasks before the day started |
 | `config.json` | the settings used, with their hash |
 
-The same settings, run id and `TELEMETRY_SALT` give identical files. This command writes no database.
+The same settings, run id and `TELEMETRY_SALT` give identical files.
+
+The run is also written to `taskforge_sim` (`SIM_DATABASE_URL`) unless `--no-db` is given; `--reset`
+replaces an earlier run with the same id. Apply the migrations there first (PowerShell, from
+`backend/project-hub`; check that the output names `taskforge_sim`):
+
+```powershell
+$env:DATABASE_URL = "<SIM_DATABASE_URL>"; npx prisma migrate deploy; Remove-Item Env:DATABASE_URL
+```
+
+In Metabase, open the views of that database and filter by `date` and `person`:
+
+| View | One row per |
+|---|---|
+| `sim_days` | person and day |
+| `sim_events` | event; sort by `local_time` |
+
+Person names such as `worker 1 (newbie)` are invented and live only in the `SimVisit` table.
 

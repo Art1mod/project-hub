@@ -1,7 +1,11 @@
+import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { parseArgs } from 'util';
+import { PrismaClient } from '@prisma/client';
 import { SIM_ROOT } from './config';
+import { createSimPrisma } from './db';
+import { writeRunToDb } from './db-output';
 import { configHash, loadConfig, ScenarioConfig } from './scenario/config';
 import { runScenario } from './scheduler';
 import { toStatRows } from './stats';
@@ -13,9 +17,19 @@ export interface RunCommandDeps {
     salt: string;
     runsRoot?: string;
     log?: (msg: string) => void;
+    /** The sim database; by default `createSimPrisma`, which refuses the main one. */
+    openDb?: () => PrismaClient;
 }
 
-export const RUN_USAGE = 'usage: npm run sim -- run --scenario <file> [--date YYYY-MM-DD] [--day-type <name>] [--seed n] [--run <id>] [--reset]';
+function currentCommit(): string {
+    try {
+        return execSync('git rev-parse --short HEAD', { cwd: SIM_ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    } catch {
+        return 'unknown';
+    }
+}
+
+export const RUN_USAGE = 'usage: npm run sim -- run --scenario <file> [--date YYYY-MM-DD] [--day-type <name>] [--seed n] [--run <id>] [--reset] [--no-db]';
 
 /** Gives everyone whose role has `dayType` that day type, on every weekday. */
 function forceDayType(cfg: ScenarioConfig, dayType: string): ScenarioConfig {
@@ -31,12 +45,12 @@ function forceDayType(cfg: ScenarioConfig, dayType: string): ScenarioConfig {
     return forced;
 }
 
-export function runCommand(argv: string[], deps: RunCommandDeps): number {
+export async function runCommand(argv: string[], deps: RunCommandDeps): Promise<number> {
     const { values } = parseArgs({
         args: argv,
         options: {
             scenario: { type: 'string' }, date: { type: 'string' }, 'day-type': { type: 'string' }, seed: { type: 'string' },
-            run: { type: 'string' }, reset: { type: 'boolean' },
+            run: { type: 'string' }, reset: { type: 'boolean' }, 'no-db': { type: 'boolean' },
         },
     });
     if (!values.scenario) throw new Error(`--scenario is required. ${RUN_USAGE}`);
@@ -63,6 +77,8 @@ export function runCommand(argv: string[], deps: RunCommandDeps): number {
     }
 
     const runId = values.run ?? `${cfg.name}-${cfg.startDate}-${dayType ?? 'mixed'}-s${cfg.seed}`;
+    // The id names a folder and is part of the simulated logins.
+    if (!/^[A-Za-z0-9_-]+$/.test(runId)) throw new Error(`run id may hold only letters, digits, - and _, not ${runId}`);
     const dir = path.join(deps.runsRoot ?? path.join(SIM_ROOT, 'runs'), runId);
     const saved = path.join(dir, 'config.json');
     if (!values.reset && fs.existsSync(saved) && JSON.parse(fs.readFileSync(saved, 'utf8')).configHash !== configHash(cfg)) {
@@ -77,6 +93,16 @@ export function runCommand(argv: string[], deps: RunCommandDeps): number {
     for (const c of failed) log(`FAILED ${c.name}: ${c.failures.length} (first: ${c.failures[0]})`);
     const events = run.sessions.reduce((n, s) => n + s.events.length, 0);
     log(`${runId}: ${run.visits.length} visits, ${run.sessions.length} sessions, ${events} events, ${failed.length === 0 ? 'all checks pass' : 'CHECKS FAILED'}`);
-    log(`written to ${dir} (nothing written to a database)`);
-    return failed.length === 0 ? 0 : 1;
+    if (values['no-db'] || failed.length > 0) {
+        log(`written to ${dir} (nothing written to a database)`);
+        return failed.length === 0 ? 0 : 1;
+    }
+    const prisma = (deps.openDb ?? createSimPrisma)();
+    try {
+        await writeRunToDb(prisma, run, deps.salt, { commit: currentCommit(), reset: values.reset });
+    } finally {
+        await prisma.$disconnect();
+    }
+    log(`written to the sim database and to ${dir}`);
+    return 0;
 }
