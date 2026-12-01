@@ -148,6 +148,8 @@ Some days are busier than others. Each person-day gets an activity level: the da
 | Worker | regular 1.0; Friday 0.8; meeting 0.7; light: always one short session |
 | Manager | Monday 1.3; Friday (review) 1.1; regular 1.0; meeting 0.7 |
 
+Setting up the team (S-M3) happens at most once a day.
+
 The level scales the number of sessions and quick checks (at least one on a working day) and the actions in each session. Busy days may go above the usual counts below; the daily time limit and the break between sessions still hold.
 
 ### Daily time and sessions (proposed)
