@@ -101,6 +101,7 @@ describe('writeRunToDb', () => {
         expect(db.writes.filter((w) => w.startsWith('INSERT INTO "SimVisit"'))).toHaveLength(visits.length);
         expect(db.writes.filter((w) => w.startsWith('INSERT INTO "SimRun"'))).toHaveLength(1);
         expect(db.writes.filter((w) => w.startsWith('CREATE OR REPLACE VIEW'))).toHaveLength(2);
+        expect(db.writes.filter((w) => w.startsWith('DROP VIEW IF EXISTS'))).toHaveLength(2);
     });
 
     it('refuses a run id that is already there, before writing any data', async () => {
@@ -131,5 +132,15 @@ describe('views.sql', () => {
         expect(sql).toContain('CREATE OR REPLACE VIEW sim_days');
         expect(sql).toContain(`AT TIME ZONE 'UTC'`);
         expect(sql).toContain('"SimVisit"');
+        expect(sql).toContain('v."persona"');
+        expect(sql).not.toContain('AS role');
+    });
+
+    it('shows every NavEvent column in sim_events', () => {
+        const columns = ['id', 'sessionId', 'userHash', 'tenantHash', 'role', 'variant', 'type', 'fromRoute', 'toRoute', 'entityType',
+            'entityHash', 'dwellMs', 'latencyMs', 'clientTs', 'createdAt', 'page', 'bytes', 'cacheState', 'action', 'trigger',
+            'position', 'origin', 'schemaVersion', 'detail'];
+        const view = sql.slice(sql.indexOf('CREATE OR REPLACE VIEW sim_events'), sql.indexOf('CREATE OR REPLACE VIEW sim_days'));
+        for (const c of columns) expect(view).toContain(`n."${c}"`);
     });
 });
