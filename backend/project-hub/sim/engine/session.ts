@@ -6,13 +6,11 @@ import { Rng } from '../rng';
 import { SessionSlot } from '../schedule';
 import { IdMap } from '../world-db';
 import { CacheContext, CacheModel, PageRoute } from './cache-model';
+import { AMBIENT_HOVER_P, clamp, EventClock, EventFields, latencyMs, MAX_DWELL_MS, SimEvent } from './emit';
 import { attentionTarget, donutTarget, HoverTarget, HoverTracker, hoverTargets, navTarget, projectRowTarget } from './hover';
 import { WorldState } from './world-state';
 
-export interface SimEvent {
-    orgId: string;
-    event: TelemetryEventDto;
-}
+export type { SimEvent };
 
 export interface SimSession {
     sessionId: string;
@@ -34,27 +32,11 @@ export interface SessionInput {
     rng: Rng;
 }
 
-type EventFields = Omit<TelemetryEventDto, 'clientTs'>;
-
-const MAX_DWELL_MS = 86_400_000;
-const MAX_THINK_MS = 120_000;
 const DRIVE_BY_MAX_MS = 55_000;
-/** Chance that a gap while reading a page ends in a hover (the rest is silent reading). */
-const AMBIENT_HOVER_P: Partial<Record<PageRoute, number>> = {
-    '/dashboard': 0.9,
-    '/projects': 0.8,
-    '/projects/:id': 0.35,
-    '/members': 0.5,
-    '/invitations': 0.5,
-};
-
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
 /** Walks one session's plan on a simulated clock, emitting what the real frontend would track. */
 class SessionRunner {
-    private t: number;
-    private readonly events: SimEvent[] = [];
-    private started = false;
+    private readonly clock: EventClock;
     private route: PageRoute | null = null;
     private lastRouteAt: number | null = null;
     private orgId: string;
@@ -69,7 +51,7 @@ class SessionRunner {
     private visitHovers = 0;
 
     constructor(private readonly input: SessionInput) {
-        this.t = input.slot.start.getTime();
+        this.clock = new EventClock(input.slot.start.getTime(), { type: 'session_start' } as EventFields);
         this.orgId = input.slot.startOrgId;
     }
 
@@ -81,24 +63,24 @@ class SessionRunner {
         return { orgId: this.orgId, projectId: this.projectId, dashboardFilter: this.filter };
     }
 
+    private get t() {
+        return this.clock.t;
+    }
+
+    private set t(value: number) {
+        this.clock.t = value;
+    }
+
     private emit(fields: EventFields, at = this.t): void {
-        const when = Math.max(Math.round(at), this.t);
-        const push = (f: EventFields) => this.events.push({ orgId: this.orgId, event: { ...f, clientTs: new Date(when).toISOString() } as TelemetryEventDto });
-        if (!this.started) {
-            this.started = true;
-            push({ type: 'session_start' } as EventFields);
-        }
-        push(fields);
-        this.t = when;
+        this.clock.emit(this.orgId, fields, at);
     }
 
     private wait(ms: number) {
-        this.t += Math.max(0, Math.round(ms));
+        this.clock.wait(ms);
     }
 
-    /** A short pause inside a step (filling a form, reading a task). */
     private think(scale = 1) {
-        this.wait(clamp(this.rng.lognormal(CAL.gapMs.median, CAL.gapMs.p90) * scale, 200, MAX_THINK_MS));
+        this.clock.think(this.rng, scale);
     }
 
     /**
@@ -171,7 +153,7 @@ class SessionRunner {
         }
         const state = this.cache.mount(toRoute, this.ctx(), at);
         if (state) {
-            const latency = Math.round(clamp(this.rng.lognormal(CAL.latencyMs[state].median, CAL.latencyMs[state].p90), 1, 5000));
+            const latency = latencyMs(this.rng, state);
             this.emit({ type: 'page_ready', toRoute, latencyMs: latency, cacheState: state } as EventFields, at + latency);
         }
         if (opts.task) this.cache.taskPanelOpened(this.ctx(), this.t); // opened from the URL: no entity_open(task)
@@ -420,7 +402,7 @@ class SessionRunner {
                 this.runStep(step);
             }
         }
-        return { sessionId, userId: user.id, slot, events: this.events, leave: slot.driveBy ? 'close_tab' : slot.leave };
+        return { sessionId, userId: user.id, slot, events: this.clock.events, leave: slot.driveBy ? 'close_tab' : slot.leave };
     }
 }
 
