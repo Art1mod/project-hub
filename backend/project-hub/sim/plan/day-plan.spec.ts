@@ -164,6 +164,18 @@ describe('planDay activities', () => {
         }
     });
 
+    it('sets up the team (S-M3) at most once a day', () => {
+        let days = 0;
+        for (let seed = 0; seed < 1500; seed++) {
+            const visits = plan(seed, manager, MONDAY);
+            const setups = visits.flatMap((v) => v.activities).filter((a) => a.scenario === 'S-M3').length;
+            expect(setups).toBeLessThanOrEqual(1);
+            days += setups;
+            for (const v of visits) expect(v.activities.length).toBeGreaterThan(0);
+        }
+        expect(days).toBeGreaterThan(300); // still happens, just not repeatedly
+    });
+
     it('opens the app fresh first, then about half of the time returns to the open tab', () => {
         for (const { visits } of SAMPLE) if (visits.length) expect(visits[0].openTab).toBe(false);
         const later = SAMPLE.flatMap((s) => s.visits.slice(1));

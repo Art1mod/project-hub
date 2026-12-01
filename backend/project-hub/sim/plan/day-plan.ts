@@ -47,6 +47,8 @@ const MAX_ACTIVITIES = 3;
 const SECOND_ACTIVITY_AFTER_MIN = 4;
 const LONG_WEEKEND_MINUTES = [5, 20] as const;
 const MONTH_END_SCENARIOS: ScenarioId[] = ['S-M1', 'S-M2'];
+/** Setting up the team (new project, invitation, rename) is not something done twice in a day. */
+const ONCE_A_DAY: ScenarioId[] = ['S-M3'];
 const EVENING_MINUTES = [18 * 60 + 5, 21 * 60] as const;
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -94,7 +96,7 @@ function orgFor(rng: Rng, cfg: ScenarioConfig): number {
 
 function activitiesFor(
     rng: Rng, cfg: ScenarioConfig, persona: TeamPersona, draft: Pick<Draft, 'kind' | 'minutes' | 'rare'>,
-    favoured: ScenarioId[], params: LevelParams,
+    favoured: ScenarioId[], params: LevelParams, done = new Set<ScenarioId>(),
 ): Activity[] {
     const make = (scenario: ScenarioId): Activity[] => {
         const variant = variantFor(rng, scenario, cfg.excludeVariants);
@@ -106,7 +108,11 @@ function activitiesFor(
         .filter(([id]) => !draft.rare.includes('month_end') || MONTH_END_SCENARIOS.includes(id))
         .map(([id, w]) => [id, w * (favoured.includes(id) ? cfg.activityWeights.favouredBoost : 1)] as const);
     const count = Math.min(MAX_ACTIVITIES, 1 + (draft.minutes > SECOND_ACTIVITY_AFTER_MIN ? 1 : 0) + (rng.chance(params.breadth) ? 1 : 0));
-    return Array.from({ length: count }, () => make(rng.weighted(weights))).flat();
+    return Array.from({ length: count }, () => {
+        const scenario = rng.weighted(weights.filter(([id]) => !(ONCE_A_DAY.includes(id) && done.has(id))));
+        done.add(scenario);
+        return make(scenario);
+    }).flat();
 }
 
 /** The last two weekdays of the calendar month. */
@@ -237,6 +243,7 @@ export function planDay(rng: Rng, person: Person, date: string, cfg: ScenarioCon
     const jitter = cfg.limits.clusterJitterMinutes;
     const clusters = shuffle(r, cfg.limits.clusterMinutes);
     let nextCluster = 0;
+    const done = new Set<ScenarioId>();
 
     for (const d of drafts) {
         if (d.kind === 'quick') {
@@ -252,7 +259,7 @@ export function planDay(rng: Rng, person: Person, date: string, cfg: ScenarioCon
             d.minuteOfDay = clusters[nextCluster++ % clusters.length] + r.uniform(-jitter, jitter);
         }
         d.minuteOfDay = clamp(d.minuteOfDay + shift, open, close - 1);
-        d.activities = activitiesFor(r, cfg, person.persona, d, type.favoured, params);
+        d.activities = activitiesFor(r, cfg, person.persona, d, type.favoured, params, done);
     }
 
     // Place in order of intended time, keeping the break, the working hours and the daily limit.
