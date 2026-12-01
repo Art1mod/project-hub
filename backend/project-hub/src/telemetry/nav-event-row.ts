@@ -2,6 +2,8 @@ import { Prisma, Role } from '@prisma/client';
 import { createHmac } from 'crypto';
 import { TelemetryEventDto } from './dto/create-telemetry-batch.dto';
 import { normalizeRoute } from './route-normalizer';
+import { sanitizeDetail } from './detail-schema';
+import { TELEMETRY_SCHEMA_VERSION, type TelemetryOrigin } from './telemetry-vocabulary';
 
 export const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const MAX_FUTURE_MS = 5 * 60 * 1000;
@@ -12,6 +14,8 @@ export interface NavEventRowContext {
     userHash: string;
     tenantHash: string;
     role: Role;
+    // 'real' from the server (TELEMETRY_ORIGIN); the simulator must pass 'synthetic'
+    origin: TelemetryOrigin;
 }
 
 // The domain prefix means the same id never produces the same hash in two roles
@@ -47,6 +51,10 @@ export function buildNavEventRow(
     if (e.type === 'page_ready' && e.latencyMs === undefined) return null;
     if (e.type === 'action' && !e.action) return null;
 
+    // Unknown detail keys are dropped; a known key with an invalid value rejects the event
+    const detail = sanitizeDetail(e.type, e.action, e.detail);
+    if (!detail.ok) return null;
+
     return {
         sessionId: ctx.sessionId,
         userHash: ctx.userHash,
@@ -65,5 +73,11 @@ export function buildNavEventRow(
         bytes: e.bytes ?? null,
         cacheState: e.cacheState ?? null,
         action: e.action ?? null,
+        trigger: e.trigger ?? null,
+        position: e.position ?? null,
+        // undefined (not Prisma.JsonNull) so the column stays SQL NULL
+        detail: detail.detail ?? undefined,
+        origin: ctx.origin,
+        schemaVersion: TELEMETRY_SCHEMA_VERSION,
     };
 }
