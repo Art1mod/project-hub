@@ -13,6 +13,7 @@ import { StubBatchClient } from './ai/stub';
 import { defaultConfig, GROUND_TRUTH_FILE, RunConfig, runPaths, SIM_ROOT } from './config';
 import { createSimPrisma } from './db';
 import { replayCacheStates } from './engine/cache-model';
+import { analyzeCommand } from './analyze-command';
 import { RUN_USAGE, runCommand } from './run-command';
 import { simulateSession, SimSession } from './engine/session';
 import { WorldState } from './engine/world-state';
@@ -217,6 +218,7 @@ ${RUN_USAGE}`;
 export async function main(argv: string[]): Promise<number> {
     // The scenario simulator has its own options; the stages below belong to the earlier AI-planned one.
     if (argv[0] === 'run') return runCommand(argv.slice(1), { salt: salt() });
+    if (argv[0] === 'analyze') return analyzeCommand(argv.slice(1));
 
     const { values, positionals } = parseArgs({
         args: argv,

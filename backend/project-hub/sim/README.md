@@ -101,3 +101,17 @@ In Metabase, open the views of that database and filter by `date` and `person`:
 
 Person names such as `worker 1 (newbie)` are invented and live only in the `SimVisit` table.
 
+
+## Usage analysis
+
+Reads run folders in `sim/runs/` (no database) and answers which pages to prefetch, what comes next, how sure to be, whether hover is a good trigger, which project, the time to the next page, and whether it holds.
+
+```bash
+npm run sim -- analyze
+npm run sim -- analyze --runs week-2026-12-07-mixed --train 1-5 --validate 6-7 --test 8-10
+```
+
+- Runs are read from `<prefix>-s<seed>` folders (default prefix `week-2026-12-07-mixed`). Seeds learn (`--train`), choose the threshold (`--validate`) and are reported (`--test`); the sets must not overlap.
+- Single-day runs (folders starting `day-`) are an extra test, grouped by day type.
+- Output goes to `sim/runs/analysis-<prefix>/` (or `--out`): `report.md` and `transitions.csv`. They hold counts, shares and route patterns only. The same folders give the same files.
+- Predictors see only route changes and hovers (`sim/predict/types.ts`); labels such as day type only group the results.
