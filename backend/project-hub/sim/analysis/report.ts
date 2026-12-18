@@ -76,9 +76,10 @@ export function renderReport(a: Analysis, ctx: ReportContext): string {
         out.push('By day type (extra single days):', '', table(['Day type', 'Guesses', 'Top 1', 'Top 3'], accRows(a.extraByDayType)), '');
     }
     if (a.heldOut) {
-        const row = (name: string, x: Accuracy) => [name, x.n, pc(x.top1), pc(x.top3)];
+        const row = (name: string, x: Accuracy) => [name, x.n, `${pc(x.top1)} (${Math.round(x.top1 * x.n)} right)`, `${pc(x.top3)} (${Math.round(x.top3 * x.n)} right)`];
         out.push(`Held-out variant 3 (${a.heldOut.n} guesses inside visits with that variant):`, '',
-            table(['Learned', 'Guesses', 'Top 1', 'Top 3'], [row('with variant 3', a.heldOut.normal), row('without variant 3', a.heldOut.withoutVariant)]), '');
+            table(['Learned', 'Guesses', 'Top 1', 'Top 3'], [row('with variant 3', a.heldOut.normal), row('without variant 3', a.heldOut.withoutVariant)]), '',
+            'Variant 3 mostly changes how often each transition happens, not which pages exist, so this is weak evidence about generalisation: top 1 barely moves and the small change shows in the lower ranks.', '');
     } else {
         out.push('Held-out variant 3: no test guesses fall inside visits with that variant.', '');
     }
