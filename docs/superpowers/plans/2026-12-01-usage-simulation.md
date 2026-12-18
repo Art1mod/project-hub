@@ -99,12 +99,12 @@ All paths below are under `backend/project-hub/` unless they start with `docs/`,
 
 **Produces:**
 - `type Level = 'newbie' | 'good' | 'experienced'`
-- `interface LevelParams { rangePoint: 'low' | 'mid' | 'high'; actions: [number, number]; dwellFactor; wrongTurn; linkStart; hoversPerNav; breadth; sortUse; filterUse; pageUse; panelUse }`
+- `interface LevelParams { rangePoint: 'low' | 'mid' | 'high'; actions: [number, number]; sessionLengthFactor; dwellFactor; wrongTurn; linkStart; hoversPerNav; breadth; sortUse; filterUse; pageUse; panelUse }`
 - `interface ScenarioConfig { name; seed; startDate: string; horizonDays: 1 | 7 | 28; tz; team: { persona: 'manager' | 'worker'; level: Level }[]; orgs; orgWeights: number[]; staleTimeMs; gcTimeMs; levels: Record<Level, LevelParams>; learning: { afterSessions; over; flagFirst }; dayTypes; activityWeights; limits; rare; irregularity; coupling: { link; look }; openTabShare; excludeVariants: number[] }`
 - `loadConfig(file): ScenarioConfig` (zod strict), `configHash(c): string` (sha256 of `stableStringify`).
 - `type Person = SimUser & { level: Level; startShiftMin: number }`; `buildTeam(rng, cfg, runId): { orgs: SimOrg[]; users: Person[] }`.
 
-**Level values** (spec section 7), in field order: newbie `low, [2,4], 1.4, 0.12, 0.05, 3, 0.35, 0.2, 0.2, 0.3, 0.9`; good `mid, [3,6], 1.0, 0.06, 0.15, 2, 0.2, 0.35, 0.35, 0.45, 0.75`; experienced `high, [4,8], 0.7, 0.03, 0.25, 1, 0.15, 0.5, 0.5, 0.6, 0.6`. The last five (breadth to panel use) are new assumptions. `learning`: 40, 40, 3 (counted in longer sessions only; quick checks do not count). Day-type probabilities: spec section 7 table. `orgWeights` `[0.5, 0.3, 0.2]`. Each `dayTypes` entry has an `activity` factor and the config has `dailyVariation: [0.75, 1.25]` (values: requirements section 6a, "Day activity level").
+**Level values** (spec section 7, changed 2026-12-18: same sessions and actions for all, new session length factor), in field order: newbie `mid, [3,6], 1.6, 1.4, 0.12, 0.05, 3, 0.35, 0.2, 0.2, 0.3, 0.9`; good `mid, [3,6], 1.0, 1.0, 0.06, 0.15, 2, 0.2, 0.35, 0.35, 0.45, 0.75`; experienced `mid, [3,6], 0.6, 0.7, 0.02, 0.25, 1, 0.15, 0.5, 0.5, 0.6, 0.6`. The last five (breadth to panel use) are new assumptions. `learning`: 40, 40, 3 (counted in longer sessions only; quick checks do not count). Day-type probabilities: spec section 7 table. `orgWeights` `[0.5, 0.3, 0.2]`. Each `dayTypes` entry has an `activity` factor and the config has `dailyVariation: [0.75, 1.25]` (values: requirements section 6a, "Day activity level").
 
 - [ ] **Step 1: Failing tests.** All three files load; an unknown key throws naming it; day-type probabilities per persona and weekday sum to 1; `configHash` is stable and changes with the seed. Team: 6 users, 3 orgs, roles and levels as in Global Constraints; same seed and run id give identical ids; another run id gives different ids and emails.
 - [ ] **Step 2:** `npx jest sim/scenario`. Expected: FAIL.

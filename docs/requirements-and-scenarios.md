@@ -36,7 +36,7 @@ The tenant is the organization. A user holds one role per organization, and can 
 
 **Simulated team (proposed).** 1 manager and 5 workers (2 newbie, 2 good, 1 experienced), configurable. The same six people belong to 3 organizations. The manager is `OWNER` in one and `ADMIN` in the others. Workers are `MEMBER` in all of them. The manager's experience level is good (configurable).
 
-**Experience levels (proposed, values are assumptions kept in config).** Newbie, good, experienced. Each is a named set of: sessions per day, actions per session, dwell time per page (a distribution), backtrack and wrong-click rate, breadth of pages visited, use of sort, the dashboard project filter, pagination and the side panel, use of direct links, and hover behavior. A newbie drifts toward "good" after a configurable number of sessions; the first 2 to 3 sessions may be flagged.
+**Experience levels (proposed, values are assumptions kept in config).** Newbie, good, experienced. Each is a named set of: sessions per day, actions per session, how long a session lasts (a newbie takes longer over the same work, an experienced person less; sessions per day and actions are the same at every level), dwell time per page (a distribution), backtrack and wrong-click rate, breadth of pages visited, use of sort, the dashboard project filter, pagination and the side panel, use of direct links, and hover behavior. A newbie drifts toward "good" after a configurable number of sessions; the first 2 to 3 sessions may be flagged.
 
 **Sessions per day (proposed).** A worker has about 3 to 6, a manager about 4 to 8 with more dashboard checks. Start times cluster (morning, before lunch, after lunch, end of day) with jitter. Session length is skewed: most are short, a few are long.
 

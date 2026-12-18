@@ -87,12 +87,14 @@ The start date is explicit **(call)**; the current default of "yesterday" would 
 
 ### Starting values (assumptions)
 
-| Experience | Sessions per day | Actions per session | Dwell, relative | Wrong click or backtrack | Starts from a link | Hovers per navigation |
-|---|---|---|---|---|---|---|
-| Newbie | low end of the role's range | 2 to 4 | 1.4 | 12% | 5% | about 3 |
-| Good | middle | 3 to 6 | 1.0 | 6% | 15% | about 2 |
-| Experienced | high end | 4 to 8 | 0.7 | 3% | 25% | about 1 |
+| Experience | Sessions per day | Actions per session | Session length, relative | Dwell, relative | Wrong click or backtrack | Starts from a link | Hovers per navigation |
+|---|---|---|---|---|---|---|---|
+| Newbie | middle | 3 to 6 | 1.6 | 1.4 | 12% | 5% | about 3 |
+| Good | middle | 3 to 6 | 1.0 | 1.0 | 6% | 15% | about 2 |
+| Experienced | middle | 3 to 6 | 0.6 | 0.7 | 2% | 25% | about 1 |
 
+- **Same work for everyone (changed 2026-12-18).** Sessions per day and actions per session are equal at every level; the level changes how long the work takes (session length), how much a person lingers (dwell) and how much they wander (wrong clicks, hovers). Before this, experienced people had more sessions and actions (high end, 4 to 8), which gave them more minutes than newbies. Quick checks are not stretched.
+- Measured on 10 weeks, a worker's week is about 1.4 times the minutes and 1.45 times the events of a "good" worker for a newbie, and about 0.65 and 0.75 times for an experienced one. These are assumptions, not measurements.
 - Dwell is relative to the current calibration and then scaled so the session fits its target length.
 - Newbie breadth is wider (more pages visited, less sort); experienced use of sort and pagination is higher.
 - Learning curve: after 40 sessions a newbie's values move to "good" over the next 40. Only longer sessions count, not quick checks. The first 3 sessions are flagged in the trace.
