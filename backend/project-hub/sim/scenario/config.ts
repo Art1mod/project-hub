@@ -13,6 +13,8 @@ const perPersona = <T extends z.ZodType>(value: T) => z.strictObject({ manager: 
 const levelParams = z.strictObject({
     rangePoint: z.enum(['low', 'mid', 'high']),
     actions: range,
+    /** Multiplies how long a longer session lasts: above 1 is slower, below 1 is faster. Quick checks are not scaled. */
+    sessionLengthFactor: z.number().positive(),
     dwellFactor: z.number().positive(),
     wrongTurn: share,
     linkStart: share,

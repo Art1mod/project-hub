@@ -73,6 +73,7 @@ export function effectiveLevelParams(person: Person, sessionsSoFar: number, cfg:
     return {
         rangePoint: t < 0.5 ? own.rangePoint : good.rangePoint,
         actions: [Math.round(mix(own.actions[0], good.actions[0])), Math.round(mix(own.actions[1], good.actions[1]))],
+        sessionLengthFactor: mix(own.sessionLengthFactor, good.sessionLengthFactor),
         dwellFactor: mix(own.dwellFactor, good.dwellFactor),
         wrongTurn: mix(own.wrongTurn, good.wrongTurn),
         linkStart: mix(own.linkStart, good.linkStart),
@@ -126,9 +127,10 @@ function isMonthEnd(date: string): boolean {
     return workdays.slice(-2).includes(date);
 }
 
-function sessionMinutes(rng: Rng, cfg: ScenarioConfig): number {
+/** A newbie takes longer over the same work, an experienced person less: `factor` stretches the draw. */
+function sessionMinutes(rng: Rng, cfg: ScenarioConfig, factor: number): number {
     const { median, p90, max } = cfg.limits.sessionMinutes;
-    return clamp(rng.lognormal(median, p90), MIN_SESSION_MINUTES, max);
+    return clamp(rng.lognormal(median, p90) * factor, MIN_SESSION_MINUTES, max);
 }
 
 const quickMinutes = (rng: Rng, cfg: ScenarioConfig) => rng.uniform(...cfg.limits.quickCheckSeconds) / 60;
@@ -256,7 +258,7 @@ export function planDay(rng: Rng, person: Person, date: string, cfg: ScenarioCon
                 d.rare.push('long_session');
                 d.minutes = r.uniform(cfg.limits.sessionMinutes.max, cfg.rare.longSession.maxMinutes);
             } else {
-                d.minutes = sessionMinutes(r, cfg);
+                d.minutes = sessionMinutes(r, cfg, params.sessionLengthFactor);
             }
             d.minuteOfDay = clusters[nextCluster++ % clusters.length] + r.uniform(-jitter, jitter);
         }

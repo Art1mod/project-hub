@@ -255,13 +255,46 @@ describe('planDay activity level', () => {
     });
 });
 
+describe('session length by level', () => {
+    // No daily limit, so that cutting a long day short does not hide the factor.
+    const roomy: ScenarioConfig = { ...cfg, limits: { ...cfg.limits, appMinutesPerDay: { manager: 10_000, worker: 10_000 } } };
+    const withFactor = (factor: number): ScenarioConfig => ({
+        ...roomy, levels: { ...roomy.levels, good: { ...roomy.levels.good, sessionLengthFactor: factor } },
+    });
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    const planned = (c: ScenarioConfig, kind: Visit['kind']) => {
+        const minutes: number[] = [];
+        for (let seed = 0; seed < 400; seed++) {
+            for (const date of WEEK) {
+                // Plain visits only: rare ones (long sessions, extra sessions) are drawn another way.
+                minutes.push(...plan(seed, good, date, c).filter((v) => v.kind === kind && v.rare.length === 0).map((v) => v.minutes));
+            }
+        }
+        return mean(minutes);
+    };
+
+    it('stretches a longer session by the level factor', () => {
+        const ratio = planned(withFactor(2), 'session') / planned(withFactor(1), 'session');
+        expect(ratio).toBeGreaterThan(1.8);
+        expect(ratio).toBeLessThan(2.2);
+        expect(planned(withFactor(0.5), 'session') / planned(withFactor(1), 'session')).toBeLessThan(0.6);
+    });
+
+    it('leaves quick checks alone', () => {
+        const ratio = planned(withFactor(2), 'quick') / planned(withFactor(1), 'quick');
+        expect(ratio).toBeGreaterThan(0.95);
+        expect(ratio).toBeLessThan(1.05);
+    });
+});
+
 describe('learning curve', () => {
     it('moves a newbie to good after 40 more sessions following the first 40', () => {
         expect(effectiveLevelParams(newbie, 0, cfg)).toEqual(cfg.levels.newbie);
         expect(effectiveLevelParams(newbie, 40, cfg)).toEqual(cfg.levels.newbie);
         const half = effectiveLevelParams(newbie, 60, cfg);
         expect(half.dwellFactor).toBeCloseTo(1.2, 10);
-        expect(half.actions).toEqual([3, 5]);
+        expect(half.sessionLengthFactor).toBeCloseTo(1.3, 10);
+        expect(half.actions).toEqual([3, 6]);
         expect(effectiveLevelParams(newbie, 80, cfg)).toEqual(cfg.levels.good);
         expect(effectiveLevelParams(good, 500, cfg)).toEqual(cfg.levels.good);
     });

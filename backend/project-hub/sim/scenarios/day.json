@@ -18,15 +18,15 @@
     "gcTimeMs": 300000,
     "levels": {
         "newbie": {
-            "rangePoint": "low", "actions": [2, 4], "dwellFactor": 1.4, "wrongTurn": 0.12, "linkStart": 0.05,
+            "rangePoint": "mid", "actions": [3, 6], "sessionLengthFactor": 1.6, "dwellFactor": 1.4, "wrongTurn": 0.12, "linkStart": 0.05,
             "hoversPerNav": 3, "breadth": 0.35, "sortUse": 0.2, "filterUse": 0.2, "pageUse": 0.3, "panelUse": 0.9
         },
         "good": {
-            "rangePoint": "mid", "actions": [3, 6], "dwellFactor": 1.0, "wrongTurn": 0.06, "linkStart": 0.15,
+            "rangePoint": "mid", "actions": [3, 6], "sessionLengthFactor": 1.0, "dwellFactor": 1.0, "wrongTurn": 0.06, "linkStart": 0.15,
             "hoversPerNav": 2, "breadth": 0.2, "sortUse": 0.35, "filterUse": 0.35, "pageUse": 0.45, "panelUse": 0.75
         },
         "experienced": {
-            "rangePoint": "high", "actions": [4, 8], "dwellFactor": 0.7, "wrongTurn": 0.03, "linkStart": 0.25,
+            "rangePoint": "mid", "actions": [3, 6], "sessionLengthFactor": 0.6, "dwellFactor": 0.7, "wrongTurn": 0.02, "linkStart": 0.25,
             "hoversPerNav": 1, "breadth": 0.15, "sortUse": 0.5, "filterUse": 0.5, "pageUse": 0.6, "panelUse": 0.6
         }
     },
